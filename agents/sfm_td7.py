@@ -53,6 +53,8 @@ class Args:
     """the number of episodes to evaluate the agent"""
     eval_interval: int = 25000
     """the interval to evaluate the agent"""
+    save_dir: str = ""
+    """if set, save the policy (encoder + actor params) at every evaluation, for rollout export"""
 
     # Agent parameters
     discount: float = 0.99
@@ -902,5 +904,17 @@ if __name__ == "__main__":
                             "test_returns": np.mean(test_returns)}
 
             cprint(f"Step: {step} | Test Returns: {np.mean(test_returns)} | Test Returns Chkpt: {np.mean(test_returns_chkpt)}", "green")
+            if cfg.save_dir:
+                import os, pickle
+                run_dir = os.path.join(cfg.save_dir, f"{cfg.env}_csft_s{cfg.seed}")
+                os.makedirs(run_dir, exist_ok=True)
+                with open(os.path.join(run_dir, f"step_{step:07d}.pkl"), "wb") as fh:
+                    pickle.dump(jax.device_get({
+                        "method": "csft", "env": cfg.env, "seed": cfg.seed, "step": step,
+                        "test_returns": list(map(float, test_returns)),
+                        "test_returns_chkpt": list(map(float, test_returns_chkpt)),
+                        "encoder_target_params": agent.encoder.target_params,
+                        "actor_params": agent.actor.params,
+                    }), fh)
             if cfg.track:
                 wandb.log(log_metrics)
